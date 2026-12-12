@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build test image
+        run: docker compose build test
+
+      - name: Lint
+        run: docker compose run --rm --no-deps test composer lint
+
+      - name: Static analysis
+        run: docker compose run --rm --no-deps test composer analyse
+
+      - name: Tests
+        run: docker compose run --rm --no-deps test composer test

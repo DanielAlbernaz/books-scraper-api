@@ -1,0 +1,427 @@
+{
+  "info": {
+    "name": "Books Scraper API",
+    "description": "Comece por \"Disparar coleta\". O id da coleta é guardado automaticamente para a consulta de status.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "scrape_id",
+      "value": ""
+    },
+    {
+      "key": "book_id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Coleta",
+      "item": [
+        {
+          "name": "Disparar coleta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/scrape",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "scrape"
+              ]
+            },
+            "description": "Esperado: 202, ou 409 se já houver uma coleta em andamento"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.response.json().data?.id;",
+                  "",
+                  "if (id) {",
+                  "    pm.collectionVariables.set('scrape_id', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Status da coleta",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/scrape/{{scrape_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "scrape",
+                "{{scrape_id}}"
+              ]
+            },
+            "description": "Esperado: 200 com status e progresso"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Livros",
+      "item": [
+        {
+          "name": "Listar (paginado)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/books?page=1&per_page=5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Esperado: 200"
+          }
+        },
+        {
+          "name": "Filtrar por categoria",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/books?category=poetry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "poetry"
+                }
+              ]
+            },
+            "description": "Esperado: 200"
+          }
+        },
+        {
+          "name": "Filtrar por faixa de preço",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/books?min_price=10&max_price=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "min_price",
+                  "value": "10"
+                },
+                {
+                  "key": "max_price",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Esperado: 200"
+          }
+        },
+        {
+          "name": "Filtrar por avaliação mínima",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/books?min_rating=4",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "min_rating",
+                  "value": "4"
+                }
+              ]
+            },
+            "description": "Esperado: 200"
+          }
+        },
+        {
+          "name": "Todos os filtros juntos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/books?category=poetry&min_price=10&max_price=40&min_rating=4",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "poetry"
+                },
+                {
+                  "key": "min_price",
+                  "value": "10"
+                },
+                {
+                  "key": "max_price",
+                  "value": "40"
+                },
+                {
+                  "key": "min_rating",
+                  "value": "4"
+                }
+              ]
+            },
+            "description": "Esperado: 200"
+          }
+        },
+        {
+          "name": "Buscar por ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/books/{{book_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                "{{book_id}}"
+              ]
+            },
+            "description": "Esperado: 200"
+          }
+        },
+        {
+          "name": "Histórico de preços",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/books/{{book_id}}/price-history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                "{{book_id}}",
+                "price-history"
+              ]
+            },
+            "description": "Esperado: 200"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Erros",
+      "item": [
+        {
+          "name": "Livro inexistente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/books/999999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                "999999"
+              ]
+            },
+            "description": "Esperado: 404"
+          }
+        },
+        {
+          "name": "Filtro inválido",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/books?min_rating=9",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "min_rating",
+                  "value": "9"
+                }
+              ]
+            },
+            "description": "Esperado: 422"
+          }
+        },
+        {
+          "name": "Faixa de preço invertida",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/books?min_price=30&max_price=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "min_price",
+                  "value": "30"
+                },
+                {
+                  "key": "max_price",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Esperado: 422"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Saúde",
+      "item": [
+        {
+          "name": "Situação dos serviços",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/up",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "up"
+              ]
+            },
+            "description": "Esperado: 200, ou 503 se o banco ou o Redis falhar"
+          }
+        }
+      ]
+    }
+  ]
+}

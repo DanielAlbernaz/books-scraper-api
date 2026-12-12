@@ -1,0 +1,123 @@
+name: books-scraper
+
+x-app: &app
+  image: books-scraper-app
+  environment:
+    APP_NAME: "Books Scraper API"
+    APP_ENV: local
+    APP_DEBUG: "false"
+    APP_URL: http://localhost:${APP_PORT:-8000}
+    LOG_CHANNEL: stderr
+    LOG_STDERR_FORMATTER: Monolog\Formatter\JsonFormatter
+    DB_CONNECTION: mysql
+    DB_HOST: mysql
+    DB_DATABASE: books
+    DB_USERNAME: books
+    DB_PASSWORD: ${DB_PASSWORD:-books}
+    REDIS_HOST: redis
+    QUEUE_CONNECTION: redis
+    REDIS_QUEUE_RETRY_AFTER: "180"
+    HORIZON_PROCESSES: ${HORIZON_PROCESSES:-4}
+    CACHE_STORE: redis
+    SESSION_DRIVER: cookie
+    SCRAPER_CONCURRENCY: ${SCRAPER_CONCURRENCY:-5}
+  volumes:
+    - app-keys:/var/www/storage/keys
+
+services:
+  app:
+    <<: *app
+    build:
+      context: .
+      target: production
+    user: www-data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  nginx:
+    image: books-scraper-web
+    build:
+      context: .
+      target: web
+    ports:
+      - "${APP_PORT:-8000}:80"
+    depends_on:
+      app:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  horizon:
+    <<: *app
+    pull_policy: never
+    command: php artisan horizon
+    stop_signal: SIGTERM
+    stop_grace_period: 130s
+    user: www-data
+    depends_on:
+      app:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "php artisan horizon:status | grep -q running"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    pull_policy: never
+    user: www-data
+    command: php artisan migrate --force
+    restart: "no"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: books
+      MYSQL_USER: books
+      MYSQL_PASSWORD: ${DB_PASSWORD:-books}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u books -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  test:
+    image: books-scraper-test
+    build:
+      context: .
+      target: dev
+    profiles: ["tools"]
+
+volumes:
+  mysql-data:
+  redis-data:
+  app-keys:

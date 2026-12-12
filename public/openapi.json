@@ -1,0 +1,611 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Books Scraper API",
+    "version": "1.0.0",
+    "description": "Coleta o catálogo do Books to Scrape em segundo plano e disponibiliza os livros. Comece disparando a coleta em POST /api/scrape."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Coleta",
+      "description": "Disparo e acompanhamento da coleta"
+    },
+    {
+      "name": "Livros",
+      "description": "Consulta dos livros coletados"
+    },
+    {
+      "name": "Saúde",
+      "description": "Situação dos serviços"
+    }
+  ],
+  "paths": {
+    "/api/scrape": {
+      "post": {
+        "tags": [
+          "Coleta"
+        ],
+        "summary": "Dispara uma nova coleta",
+        "responses": {
+          "202": {
+            "description": "Coleta enfileirada",
+            "headers": {
+              "Location": {
+                "description": "Endereço do status",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScrapeResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já existe uma coleta em andamento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScrapeConflict"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scrape/{scrape}": {
+      "get": {
+        "tags": [
+          "Coleta"
+        ],
+        "summary": "Consulta o status de uma coleta",
+        "parameters": [
+          {
+            "name": "scrape",
+            "in": "path",
+            "required": true,
+            "description": "Identificador retornado pelo POST /api/scrape",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status e progresso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScrapeResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/books": {
+      "get": {
+        "tags": [
+          "Livros"
+        ],
+        "summary": "Lista os livros com paginação e filtros",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Nome ou slug da categoria, como poetry",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "min_price",
+            "in": "query",
+            "description": "Preço mínimo em libras",
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "max_price",
+            "in": "query",
+            "description": "Preço máximo em libras",
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "min_rating",
+            "in": "query",
+            "description": "Avaliação mínima",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de livros",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Filtros inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/books/{book}": {
+      "get": {
+        "tags": [
+          "Livros"
+        ],
+        "summary": "Busca um livro por ID",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Livro encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Book"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/books/{book}/price-history": {
+      "get": {
+        "tags": [
+          "Livros"
+        ],
+        "summary": "Histórico de preços de um livro, do mais recente ao mais antigo",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Variações de preço",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceHistoryList"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/up": {
+      "get": {
+        "tags": [
+          "Saúde"
+        ],
+        "summary": "Situação da API e de suas dependências",
+        "responses": {
+          "200": {
+            "description": "up, ou degraded quando o worker está parado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco ou Redis indisponível",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "BookId": {
+        "name": "book",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "example": 1
+        }
+      }
+    },
+    "responses": {
+      "NotFound": {
+        "description": "Recurso não encontrado",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "example": "Resource not found."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Scrape": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "01m9n6qsabpwyhnbfp22dx3vbb"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "failed"
+            ]
+          },
+          "progress": {
+            "type": "object",
+            "properties": {
+              "total_pages": {
+                "type": "integer",
+                "example": 50
+              },
+              "processed_pages": {
+                "type": "integer",
+                "example": 50
+              },
+              "failed_pages": {
+                "type": "integer",
+                "example": 0
+              },
+              "percentage": {
+                "type": "integer",
+                "example": 100
+              }
+            }
+          },
+          "books": {
+            "type": "object",
+            "properties": {
+              "created": {
+                "type": "integer",
+                "example": 1000
+              },
+              "updated": {
+                "type": "integer",
+                "example": 0
+              },
+              "unchanged": {
+                "type": "integer",
+                "example": 0
+              }
+            }
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "nullable": true,
+            "example": 34
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "ScrapeResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Scrape"
+          }
+        }
+      },
+      "ScrapeConflict": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "A scrape is already running."
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scrape"
+          }
+        }
+      },
+      "Book": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "title": {
+            "type": "string",
+            "example": "A Light in the Attic"
+          },
+          "price": {
+            "type": "number",
+            "example": 51.77
+          },
+          "currency": {
+            "type": "string",
+            "example": "GBP"
+          },
+          "stock": {
+            "type": "integer",
+            "example": 22
+          },
+          "rating": {
+            "type": "integer",
+            "example": 3
+          },
+          "category": {
+            "type": "string",
+            "example": "Poetry"
+          },
+          "upc": {
+            "type": "string",
+            "example": "a897fe39b1053632"
+          },
+          "url": {
+            "type": "string",
+            "example": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BookList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Book"
+            }
+          },
+          "links": {
+            "$ref": "#/components/schemas/PageLinks"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "PriceHistoryList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "price": {
+                  "type": "number",
+                  "example": 51.77
+                },
+                "currency": {
+                  "type": "string",
+                  "example": "GBP"
+                },
+                "recorded_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "links": {
+            "$ref": "#/components/schemas/PageLinks"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "PageLinks": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "string"
+          },
+          "last": {
+            "type": "string"
+          },
+          "prev": {
+            "type": "string",
+            "nullable": true
+          },
+          "next": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "PageMeta": {
+        "type": "object",
+        "properties": {
+          "current_page": {
+            "type": "integer",
+            "example": 1
+          },
+          "last_page": {
+            "type": "integer",
+            "example": 50
+          },
+          "per_page": {
+            "type": "integer",
+            "example": 20
+          },
+          "total": {
+            "type": "integer",
+            "example": 1000
+          }
+        }
+      },
+      "ValidationError": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "The min rating field must be between 1 and 5."
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "up",
+              "degraded",
+              "down"
+            ],
+            "example": "up"
+          },
+          "services": {
+            "type": "object",
+            "properties": {
+              "database": {
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down"
+                ],
+                "example": "up"
+              },
+              "redis": {
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down"
+                ],
+                "example": "up"
+              },
+              "worker": {
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down"
+                ],
+                "example": "up"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
